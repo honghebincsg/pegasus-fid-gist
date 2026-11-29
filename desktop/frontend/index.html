@@ -200,14 +200,20 @@
   .atis-nav-chip.fresh .dot { background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,.7); }
   .atis-nav-chip.warm .dot { background: #f59e0b; box-shadow: 0 0 6px rgba(245,158,11,.7); }
   .atis-nav-chip.stale .dot { background: #ef4444; box-shadow: 0 0 6px rgba(239,68,68,.7); }
-  .atis-nav-chip .rwy-line span.rwy-dep { color: #7dd3fc; }
-  .atis-nav-chip .rwy-line span.rwy-land { color: #86efac; }
+  .atis-nav-chip .rwy-line span.rwy-dep, .atis-nav-chip .rwy-line span.rwy-land { color: var(--text); }
+  .atis-nav-chip .rwy-line .k {
+    display: inline-block; min-width: 20px; text-align: center;
+    padding: 0 5px; margin-right: 6px; border-radius: 5px;
+    font-family: "Microsoft YaHei", "Segoe UI", sans-serif; font-weight: 700; font-style: normal;
+  }
+  .atis-nav-chip .rwy-line span.rwy-dep .k { color: #38bdf8; background: rgba(56,189,248,.18); }
+  .atis-nav-chip .rwy-line span.rwy-land .k { color: #34d399; background: rgba(52,211,153,.18); }
   .atis-nav-chip:hover { background: rgba(110,231,183,.16); border-color: rgba(110,231,183,.4); color: #6ee7b7; }
   .atis-nav-chip:hover .nm { color: inherit; }
   html.light .atis-nav { background: rgba(255,255,255,.92); }
   html.light .atis-nav-chip { background: rgba(30,64,120,.06); }
-  html.light .atis-nav-chip .rwy-line span.rwy-dep { color: #0369a1; }
-  html.light .atis-nav-chip .rwy-line span.rwy-land { color: #15803d; }
+  html.light .atis-nav-chip .rwy-line span.rwy-dep .k { color: #0369a1; background: rgba(14,165,233,.14); }
+  html.light .atis-nav-chip .rwy-line span.rwy-land .k { color: #047857; background: rgba(16,185,129,.14); }
   html.light .atis-nav-chip:hover { background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.4); color: #047857; }
   .atis-groups { display: flex; flex-direction: column; gap: 18px; }
   .atis-group h3 { margin: 0 0 10px; font-size: 15px; color: #6ee7b7; letter-spacing: .5px; }
@@ -689,8 +695,8 @@
                 <span class="rm" v-if="a.custom" @click.stop="removeAirport(a.code)" title="移除该机场">×</span>
               </span>
               <span class="rwy-line" v-if="a.landing.length || a.departure.length">
-                <span class="rwy-dep" v-if="a.departure.length">起 {{ a.departure.join('/') }}</span>
-                <span class="rwy-land" v-if="a.landing.length">落 {{ a.landing.join('/') }}</span>
+                <span class="rwy-dep" v-if="a.departure.length"><i class="k">起</i>{{ a.departure.join('/') }}</span>
+                <span class="rwy-land" v-if="a.landing.length"><i class="k">落</i>{{ a.landing.join('/') }}</span>
               </span>
               <span class="rwy-line" v-else>暂无跑道</span>
             </button>
@@ -1104,16 +1110,12 @@ const app = Vue.createApp({
           const combinedTime = (d.combined && d.combined.updated_at) || '';
           const landingTime = combinedTime || (d.arrival && d.arrival.updated_at) || '';
           const departureTime = combinedTime || (d.departure && d.departure.updated_at) || '';
-          const latest = latestTimeOf(d);
           out.push({
             code: d.airport,
             name: batchName(d),
             landing: (rw && rw.landing) || [],
             departure: (rw && rw.departure) || [],
-            age: ageClass(latest),
-            time: relativeTime(latest),
-            landingAge: ageClass(landingTime),
-            departureAge: ageClass(departureTime),
+            age: worstAgeClass(landingTime, departureTime),
             landingTime: relativeTime(landingTime),
             departureTime: relativeTime(departureTime),
             custom: !!d.custom,
@@ -1220,12 +1222,27 @@ const app = Vue.createApp({
       return `${Math.floor(hours / 24)} 天前`;
     }
 
-    function ageClass(value) {
-      const minutes = ageMinutes(value);
-      if (minutes === null) return '';
+    function ageClassByMinutes(minutes) {
       if (minutes <= 60) return 'fresh';  // 1 小时以内：绿色
       if (minutes <= 120) return 'warm';  // 2 小时以内：黄色
       return 'stale';                     // 超过 2 小时：红色
+    }
+
+    function ageClass(value) {
+      const minutes = ageMinutes(value);
+      if (minutes === null) return '';
+      return ageClassByMinutes(minutes);
+    }
+
+    // 取多个报文中最旧（更新最晚完成）的一个来决定颜色
+    function worstAgeClass(...values) {
+      let worst = null;
+      for (const v of values) {
+        const m = ageMinutes(v);
+        if (m === null) continue;
+        if (worst === null || m > worst) worst = m;
+      }
+      return worst === null ? '' : ageClassByMinutes(worst);
     }
 
     function latestTimeOf(d) {
