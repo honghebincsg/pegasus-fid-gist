@@ -200,16 +200,14 @@
   .atis-nav-chip.fresh .dot { background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,.7); }
   .atis-nav-chip.warm .dot { background: #f59e0b; box-shadow: 0 0 6px rgba(245,158,11,.7); }
   .atis-nav-chip.stale .dot { background: #ef4444; box-shadow: 0 0 6px rgba(239,68,68,.7); }
-  .atis-nav-chip .rwy-line span.rwy-fresh { color: #4ade80; }
-  .atis-nav-chip .rwy-line span.rwy-warm { color: #fbbf24; }
-  .atis-nav-chip .rwy-line span.rwy-stale { color: #f87171; }
+  .atis-nav-chip .rwy-line span.rwy-dep { color: #7dd3fc; }
+  .atis-nav-chip .rwy-line span.rwy-land { color: #86efac; }
   .atis-nav-chip:hover { background: rgba(110,231,183,.16); border-color: rgba(110,231,183,.4); color: #6ee7b7; }
   .atis-nav-chip:hover .nm { color: inherit; }
   html.light .atis-nav { background: rgba(255,255,255,.92); }
   html.light .atis-nav-chip { background: rgba(30,64,120,.06); }
-  html.light .atis-nav-chip .rwy-line span.rwy-fresh { color: #15803d; }
-  html.light .atis-nav-chip .rwy-line span.rwy-warm { color: #b45309; }
-  html.light .atis-nav-chip .rwy-line span.rwy-stale { color: #b91c1c; }
+  html.light .atis-nav-chip .rwy-line span.rwy-dep { color: #0369a1; }
+  html.light .atis-nav-chip .rwy-line span.rwy-land { color: #15803d; }
   html.light .atis-nav-chip:hover { background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.4); color: #047857; }
   .atis-groups { display: flex; flex-direction: column; gap: 18px; }
   .atis-group h3 { margin: 0 0 10px; font-size: 15px; color: #6ee7b7; letter-spacing: .5px; }
@@ -691,8 +689,8 @@
                 <span class="rm" v-if="a.custom" @click.stop="removeAirport(a.code)" title="移除该机场">×</span>
               </span>
               <span class="rwy-line" v-if="a.landing.length || a.departure.length">
-                <span class="rwy-dep" :class="'rwy-' + a.departureAge" v-if="a.departure.length">起 {{ a.departure.join('/') }}</span>
-                <span class="rwy-land" :class="'rwy-' + a.landingAge" v-if="a.landing.length">落 {{ a.landing.join('/') }}</span>
+                <span class="rwy-dep" v-if="a.departure.length">起 {{ a.departure.join('/') }}</span>
+                <span class="rwy-land" v-if="a.landing.length">落 {{ a.landing.join('/') }}</span>
               </span>
               <span class="rwy-line" v-else>暂无跑道</span>
             </button>
