@@ -183,6 +183,10 @@
   .atis-nav-chip .rwy-line span + span { margin-left: 12px; }
   .atis-nav-chip .rm { margin-left: 4px; padding: 0 3px; border-radius: 4px; color: var(--muted); font-weight: 700; }
   .atis-nav-chip .rm:hover { color: #f87171; background: rgba(239,68,68,.15); }
+  .atis-nav-chip[draggable="true"] { cursor: grab; }
+  .atis-nav-chip.dragging { opacity: .45; }
+  .atis-nav-chip.drag-over { border-color: #6ee7b7; box-shadow: inset 0 0 0 1px rgba(110,231,183,.55); }
+  html.light .atis-nav-chip.drag-over { border-color: #10b981; box-shadow: inset 0 0 0 1px rgba(16,185,129,.55); }
   .atis-nav-chip.add { border-style: dashed; color: var(--muted); justify-content: center; font-size: 14px; }
   .atis-nav-chip.add:hover { color: #6ee7b7; border-color: rgba(110,231,183,.5); }
   .nav-add-form { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
@@ -675,8 +679,11 @@
           </div>
           <div class="atis-nav" v-if="batchNav.length || extraAirports.length">
             <span class="label">快速定位</span>
-            <button class="atis-nav-chip" :class="a.age" v-for="a in batchNav" :key="'nav-' + a.code"
-                    @click="scrollToAirport(a.code)" :title="'落地 ' + (a.landingTime || '—') + ' · 起飞 ' + (a.departureTime || '—')">
+            <button class="atis-nav-chip" :class="[a.age, { dragging: dragCode === a.code, 'drag-over': dragOverCode === a.code }]"
+                    v-for="a in batchNav" :key="'nav-' + a.code" draggable="true"
+                    @click="scrollToAirport(a.code)" :title="'起飞 ' + (a.departureTime || '—') + ' · 落地 ' + (a.landingTime || '—')"
+                    @dragstart="onDragStart(a.code, $event)" @dragover.prevent="onDragOver(a.code)"
+                    @dragleave="onDragLeave(a.code)" @drop.prevent="onDrop(a.code)" @dragend="onDragEnd">
               <span class="top">
                 <span class="dot"></span>
                 <span class="code">{{ a.code }}</span>
@@ -684,11 +691,12 @@
                 <span class="rm" v-if="a.custom" @click.stop="removeAirport(a.code)" title="移除该机场">×</span>
               </span>
               <span class="rwy-line" v-if="a.landing.length || a.departure.length">
-                <span class="rwy-land" :class="'rwy-' + a.landingAge" v-if="a.landing.length">落 {{ a.landing.join('/') }}</span>
                 <span class="rwy-dep" :class="'rwy-' + a.departureAge" v-if="a.departure.length">起 {{ a.departure.join('/') }}</span>
+                <span class="rwy-land" :class="'rwy-' + a.landingAge" v-if="a.landing.length">落 {{ a.landing.join('/') }}</span>
               </span>
               <span class="rwy-line" v-else>暂无跑道</span>
             </button>
+            <button class="atis-nav-chip add" v-if="airportOrder.length" @click="resetAirportOrder" title="清除自定义拖动排序">恢复默认排序</button>
             <button class="atis-nav-chip add" v-if="!addOpen" @click="addOpen = true">＋ 添加机场</button>
             <span class="nav-add-form" v-else>
               <input v-model="addCode" maxlength="4" placeholder="ICAO" autofocus
@@ -718,13 +726,13 @@
                   </div>
                   <template v-if="d.ok">
                     <div class="runway-summary" v-if="batchRunways(d).landing.length || batchRunways(d).departure.length">
-                      <div class="runway-group landing" v-if="batchRunways(d).landing.length">
-                        <span class="label">落地</span>
-                        <span class="rwy" v-for="r in batchRunways(d).landing" :key="'l-' + d.airport + '-' + r">{{ r }}</span>
-                      </div>
                       <div class="runway-group departure" v-if="batchRunways(d).departure.length">
                         <span class="label">起飞</span>
                         <span class="rwy" v-for="r in batchRunways(d).departure" :key="'d-' + d.airport + '-' + r">{{ r }}</span>
+                      </div>
+                      <div class="runway-group landing" v-if="batchRunways(d).landing.length">
+                        <span class="label">落地</span>
+                        <span class="rwy" v-for="r in batchRunways(d).landing" :key="'l-' + d.airport + '-' + r">{{ r }}</span>
                       </div>
                     </div>
                     <div class="atis-card combined" v-if="d.combined && d.combined.text">
@@ -844,13 +852,13 @@
           </div>
         </div>
         <div class="runway-summary" v-if="landingRunways.length || departureRunways.length">
-          <div class="runway-group landing" v-if="landingRunways.length">
-            <span class="label">落地跑道</span>
-            <span class="rwy" v-for="r in landingRunways" :key="'l-' + r">{{ r }}</span>
-          </div>
           <div class="runway-group departure" v-if="departureRunways.length">
             <span class="label">起飞跑道</span>
             <span class="rwy" v-for="r in departureRunways" :key="'d-' + r">{{ r }}</span>
+          </div>
+          <div class="runway-group landing" v-if="landingRunways.length">
+            <span class="label">落地跑道</span>
+            <span class="rwy" v-for="r in landingRunways" :key="'l-' + r">{{ r }}</span>
           </div>
         </div>
         <div class="atis-card combined" v-if="combinedText">
@@ -1114,9 +1122,14 @@ const app = Vue.createApp({
           });
         }
       }
+      if (airportOrder.value.length) {
+        const pos = new Map(airportOrder.value.map((c, i) => [c, i]));
+        out.sort((a, b) => (pos.has(a.code) ? pos.get(a.code) : 999) - (pos.has(b.code) ? pos.get(b.code) : 999));
+      }
       return out;
     });
     function scrollToAirport(code) {
+      if (Date.now() < suppressClickUntil) return;
       const el = document.getElementById('ap-' + code);
       const body = document.querySelector('.atis-body');
       const nav = document.querySelector('.atis-nav');
@@ -1308,6 +1321,10 @@ const app = Vue.createApp({
     const addOpen = Vue.ref(false);
     const addCode = Vue.ref('');
     const adding = Vue.ref(false);
+    const airportOrder = Vue.ref([]);
+    const dragCode = Vue.ref('');
+    const dragOverCode = Vue.ref('');
+    let suppressClickUntil = 0;
     const applyTheme = value => {
       theme.value = value === 'light' ? 'light' : 'dark';
       document.documentElement.classList.toggle('light', theme.value === 'light');
@@ -1322,6 +1339,7 @@ const app = Vue.createApp({
           const codes = Array.isArray(result.data.extra_airports) ? result.data.extra_airports : [];
           const changed = codes.join(',') !== extraAirports.value.join(',');
           extraAirports.value = codes;
+          airportOrder.value = Array.isArray(result.data.airport_order) ? result.data.airport_order : [];
           if (changed || !extrasData.value.length) loadExtras();
         }
       } catch (e) {
@@ -1385,6 +1403,64 @@ const app = Vue.createApp({
         showToast(`已移除 ${code}`);
       } catch (e) {
         showToast(`移除失败：${(e && e.message) || e}`, 'error', 3000);
+      }
+    }
+    async function saveAirportOrder(codes) {
+      const resp = await fetch('http://ancapi.localhost/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ airport_order: codes }),
+        signal: AbortSignal.timeout(8000),
+      });
+      const result = await resp.json();
+      if (!result.ok) throw new Error(result.error || '保存失败');
+      airportOrder.value = (result.data && Array.isArray(result.data.airport_order)) ? result.data.airport_order : [];
+    }
+    function onDragStart(code, e) {
+      dragCode.value = code;
+      dragOverCode.value = '';
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', code);
+      }
+    }
+    function onDragOver(code) {
+      if (dragCode.value && code !== dragCode.value) dragOverCode.value = code;
+    }
+    function onDragLeave(code) {
+      if (dragOverCode.value === code) dragOverCode.value = '';
+    }
+    async function onDrop(code) {
+      const from = dragCode.value;
+      const target = code;
+      dragOverCode.value = '';
+      dragCode.value = '';
+      if (!from || from === target) return;
+      const codes = batchNav.value.map(a => a.code);
+      const fromIdx = codes.indexOf(from);
+      const toIdx = codes.indexOf(target);
+      if (fromIdx < 0 || toIdx < 0) return;
+      codes.splice(fromIdx, 1);
+      codes.splice(toIdx, 0, from);
+      suppressClickUntil = Date.now() + 400;
+      try {
+        await saveAirportOrder(codes);
+        showToast('已保存自定义排序');
+      } catch (e) {
+        showToast(`保存排序失败：${(e && e.message) || e}`, 'error', 3000);
+      }
+    }
+    function onDragEnd() {
+      dragCode.value = '';
+      dragOverCode.value = '';
+      suppressClickUntil = Date.now() + 300;
+    }
+    async function resetAirportOrder() {
+      try {
+        await saveAirportOrder([]);
+        showToast('已恢复默认排序');
+      } catch (e) {
+        showToast(`恢复失败：${(e && e.message) || e}`, 'error', 3000);
       }
     }
     async function toggleTheme() {
@@ -1760,6 +1836,7 @@ const app = Vue.createApp({
              atisView, atisBatch, atisBatchLoading, atisBatchError, atisGroups, loadATISBatch, backToBatch,
              batchName, batchEnglish, batchInfoCode, batchLatestTime, batchRunways, batchAgeText, batchAgeClass, batchCountdownText,
              batchNav, scrollToAirport, extraAirports, extrasData, addOpen, addCode, adding, confirmAdd, removeAirport,
+             airportOrder, dragCode, dragOverCode, onDragStart, onDragOver, onDragLeave, onDrop, onDragEnd, resetAirportOrder,
              highlightRunwaysFor, historyAirport, historyMonths, historyData, historyLoading, historyError,
              historyAirports, historyTime, loadHistory, openHistory, exportATISHistory,
              gateHistOpen, gateHistMonths, gateHistFlight, gateHistData, gateHistLoading, gateHistError,

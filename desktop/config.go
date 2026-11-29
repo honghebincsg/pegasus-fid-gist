@@ -15,6 +15,7 @@ type appSettings struct {
 	Theme         string   `json:"theme"`
 	UpdatedAt     int64    `json:"updated_at,omitempty"`
 	ExtraAirports []string `json:"extra_airports,omitempty"`
+	AirportOrder  []string `json:"airport_order,omitempty"`
 }
 
 const maxExtraAirports = 15
@@ -36,11 +37,12 @@ func loadSettings() appSettings {
 	if s.Theme != "light" {
 		s.Theme = "dark"
 	}
-	s.ExtraAirports = sanitizeAirports(s.ExtraAirports)
+	s.ExtraAirports = sanitizeAirports(s.ExtraAirports, maxExtraAirports)
+	s.AirportOrder = sanitizeAirports(s.AirportOrder, 30)
 	return s
 }
 
-func sanitizeAirports(codes []string) []string {
+func sanitizeAirports(codes []string, limit int) []string {
 	out := make([]string, 0, len(codes))
 	seen := map[string]bool{}
 	for _, raw := range codes {
@@ -60,7 +62,7 @@ func sanitizeAirports(codes []string) []string {
 		}
 		seen[code] = true
 		out = append(out, code)
-		if len(out) >= maxExtraAirports {
+		if len(out) >= limit {
 			break
 		}
 	}
@@ -90,6 +92,7 @@ func handleConfig(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Theme         *string   `json:"theme"`
 			ExtraAirports *[]string `json:"extra_airports"`
+			AirportOrder  *[]string `json:"airport_order"`
 			UpdatedAt     int64     `json:"updated_at"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&req); err != nil {
@@ -113,7 +116,10 @@ func handleConfig(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if req.ExtraAirports != nil {
-			cur.ExtraAirports = sanitizeAirports(*req.ExtraAirports)
+			cur.ExtraAirports = sanitizeAirports(*req.ExtraAirports, maxExtraAirports)
+		}
+		if req.AirportOrder != nil {
+			cur.AirportOrder = sanitizeAirports(*req.AirportOrder, 30)
 		}
 		if err := saveSettings(cur); err != nil {
 			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
