@@ -745,15 +745,6 @@
                       <p v-html="highlightRunwaysFor(d.combined.text, d) || '—'"></p>
                     </div>
                     <template v-else>
-                      <div class="atis-card arrival" v-if="d.arrival && d.arrival.text">
-                        <div class="atis-card-head">
-                          <h3>Arrival ATIS</h3>
-                          <span class="time" v-if="d.arrival.updated_at">{{ d.arrival.updated_at }} UTC</span>
-                          <span class="age-badge" v-if="d.arrival.updated_at" :class="ageClass(d.arrival.updated_at)">{{ relativeTime(d.arrival.updated_at) }}</span>
-                          <button class="copy-btn" @click="copyATIS(d.arrival.text)">复制</button>
-                        </div>
-                        <p v-html="highlightRunwaysFor(d.arrival.text, d)"></p>
-                      </div>
                       <div class="atis-card departure" v-if="d.departure && d.departure.text">
                         <div class="atis-card-head">
                           <h3>Departure ATIS</h3>
@@ -762,6 +753,15 @@
                           <button class="copy-btn" @click="copyATIS(d.departure.text)">复制</button>
                         </div>
                         <p v-html="highlightRunwaysFor(d.departure.text, d)"></p>
+                      </div>
+                      <div class="atis-card arrival" v-if="d.arrival && d.arrival.text">
+                        <div class="atis-card-head">
+                          <h3>Arrival ATIS</h3>
+                          <span class="time" v-if="d.arrival.updated_at">{{ d.arrival.updated_at }} UTC</span>
+                          <span class="age-badge" v-if="d.arrival.updated_at" :class="ageClass(d.arrival.updated_at)">{{ relativeTime(d.arrival.updated_at) }}</span>
+                          <button class="copy-btn" @click="copyATIS(d.arrival.text)">复制</button>
+                        </div>
+                        <p v-html="highlightRunwaysFor(d.arrival.text, d)"></p>
                       </div>
                     </template>
                   </template>
@@ -871,15 +871,6 @@
           <p v-html="highlightRunways(combinedText) || '—'"></p>
         </div>
         <template v-else>
-          <div class="atis-card arrival">
-            <div class="atis-card-head">
-              <h3>Arrival ATIS</h3>
-              <span class="time" v-if="atisData.arrival.updated_at">{{ atisData.arrival.updated_at }} UTC</span>
-              <span class="age-badge" v-if="atisData.arrival.updated_at" :class="ageClass(atisData.arrival.updated_at)">{{ relativeTime(atisData.arrival.updated_at) }}</span>
-              <button class="copy-btn" @click="copyATIS(atisData.arrival.text)">复制</button>
-            </div>
-            <p v-html="highlightRunways(atisData.arrival.text) || '暂无到达 ATIS'"></p>
-          </div>
           <div class="atis-card departure">
             <div class="atis-card-head">
               <h3>Departure ATIS</h3>
@@ -888,6 +879,15 @@
               <button class="copy-btn" @click="copyATIS(atisData.departure.text)">复制</button>
             </div>
             <p v-html="highlightRunways(atisData.departure.text) || '暂无起飞 ATIS'"></p>
+          </div>
+          <div class="atis-card arrival">
+            <div class="atis-card-head">
+              <h3>Arrival ATIS</h3>
+              <span class="time" v-if="atisData.arrival.updated_at">{{ atisData.arrival.updated_at }} UTC</span>
+              <span class="age-badge" v-if="atisData.arrival.updated_at" :class="ageClass(atisData.arrival.updated_at)">{{ relativeTime(atisData.arrival.updated_at) }}</span>
+              <button class="copy-btn" @click="copyATIS(atisData.arrival.text)">复制</button>
+            </div>
+            <p v-html="highlightRunways(atisData.arrival.text) || '暂无到达 ATIS'"></p>
           </div>
         </template>
         <div class="atis-meta">机场 {{ atisData.airport }} · 数据源 {{ atisData.source || 'atis.guru' }} · 获取方式 {{ fetchModeLabel }} · 抓取时间 {{ atisData.fetched_at }} </div>
