@@ -168,19 +168,31 @@
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--line);
   }
-  .atis-nav .label { font-size: 13px; color: var(--muted); letter-spacing: 1px; margin-right: 2px; flex: 0 0 auto; }
+  .atis-nav .label { font-size: 14px; color: var(--muted); letter-spacing: 1px; margin-right: 2px; flex: 0 0 auto; }
   .atis-nav-chip {
-    display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
-    padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px;
-    background: rgba(148,163,184,.12); color: var(--text); font-size: 13px;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 5px;
+    padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px;
+    background: rgba(148,163,184,.12); color: var(--text); font-size: 14px;
     cursor: pointer; white-space: nowrap; flex: 0 0 auto;
   }
-  .atis-nav-chip .top { display: flex; align-items: center; gap: 7px; }
-  .atis-nav-chip .code { font-family: Consolas, monospace; font-weight: 700; letter-spacing: .5px; font-size: 14px; }
-  .atis-nav-chip .nm { color: var(--muted); font-size: 12px; }
-  .atis-nav-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; flex: 0 0 auto; }
-  .atis-nav-chip .rwy-line { font-size: 13px; font-family: Consolas, monospace; color: var(--muted); letter-spacing: .3px; }
-  .atis-nav-chip .rwy-line span + span { margin-left: 10px; }
+  .atis-nav-chip .top { display: flex; align-items: center; gap: 8px; }
+  .atis-nav-chip .code { font-family: Consolas, monospace; font-weight: 700; letter-spacing: .5px; font-size: 16px; }
+  .atis-nav-chip .nm { color: var(--muted); font-size: 13px; }
+  .atis-nav-chip .dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; flex: 0 0 auto; }
+  .atis-nav-chip .rwy-line { font-size: 15px; font-family: Consolas, monospace; color: var(--muted); letter-spacing: .3px; }
+  .atis-nav-chip .rwy-line span + span { margin-left: 12px; }
+  .atis-nav-chip .rm { margin-left: 4px; padding: 0 3px; border-radius: 4px; color: var(--muted); font-weight: 700; }
+  .atis-nav-chip .rm:hover { color: #f87171; background: rgba(239,68,68,.15); }
+  .atis-nav-chip.add { border-style: dashed; color: var(--muted); justify-content: center; font-size: 14px; }
+  .atis-nav-chip.add:hover { color: #6ee7b7; border-color: rgba(110,231,183,.5); }
+  .nav-add-form { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+  .nav-add-form input {
+    width: 96px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: rgba(9,16,29,.6); color: var(--text); font-size: 15px;
+    font-family: Consolas, monospace; letter-spacing: 2px; text-transform: uppercase; outline: none;
+  }
+  .nav-add-form input:focus { border-color: #6ee7b7; }
+  html.light .nav-add-form input { background: #fff; }
   .atis-nav-chip.fresh .dot { background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,.7); }
   .atis-nav-chip.warm .dot { background: #f59e0b; box-shadow: 0 0 6px rgba(245,158,11,.7); }
   .atis-nav-chip.stale .dot { background: #ef4444; box-shadow: 0 0 6px rgba(239,68,68,.7); }
@@ -646,9 +658,10 @@
           <p>正在加载常用机场 ATIS …</p>
         </div>
         <div class="atis-error" v-else-if="atisBatchError && !atisBatch">{{ atisBatchError }}</div>
-        <template v-else-if="atisBatch">
+        <template v-else-if="atisBatch || extrasData.length">
           <div class="atis-batch-meta">
-            <span>常用机场 {{ atisBatch.count }} 个 · 成功 {{ atisBatch.ok_count }} 个 · 缓存更新 {{ atisBatch.fetched_at }} · 每 2 分钟自动刷新</span>
+            <span v-if="atisBatch">常用机场 {{ atisBatch.count }} 个 · 成功 {{ atisBatch.ok_count }} 个 · 缓存更新 {{ atisBatch.fetched_at }} · 每 2 分钟自动刷新</span>
+            <span v-if="extraAirports.length">自定义 {{ extraAirports.length }} 个</span>
             <span class="age-badge" v-if="batchAgeText" :class="batchAgeClass">{{ batchAgeText }}</span>
             <span>下次刷新 <b>{{ batchCountdownText }}</b></span>
             <span class="age-legend" title="更新时间颜色规则">
@@ -660,7 +673,7 @@
             <span class="spacer"></span>
             <button @click="loadATISBatch(true, true)" :disabled="atisBatchLoading">{{ atisBatchLoading ? '刷新中…' : '刷新' }}</button>
           </div>
-          <div class="atis-nav" v-if="batchNav.length">
+          <div class="atis-nav" v-if="batchNav.length || extraAirports.length">
             <span class="label">快速定位</span>
             <button class="atis-nav-chip" :class="a.age" v-for="a in batchNav" :key="'nav-' + a.code"
                     @click="scrollToAirport(a.code)" :title="'落地 ' + (a.landingTime || '—') + ' · 起飞 ' + (a.departureTime || '—')">
@@ -668,6 +681,7 @@
                 <span class="dot"></span>
                 <span class="code">{{ a.code }}</span>
                 <span class="nm">{{ a.name }}</span>
+                <span class="rm" v-if="a.custom" @click.stop="removeAirport(a.code)" title="移除该机场">×</span>
               </span>
               <span class="rwy-line" v-if="a.landing.length || a.departure.length">
                 <span class="rwy-land" :class="'rwy-' + a.landingAge" v-if="a.landing.length">落 {{ a.landing.join('/') }}</span>
@@ -675,6 +689,13 @@
               </span>
               <span class="rwy-line" v-else>暂无跑道</span>
             </button>
+            <button class="atis-nav-chip add" v-if="!addOpen" @click="addOpen = true">＋ 添加机场</button>
+            <span class="nav-add-form" v-else>
+              <input v-model="addCode" maxlength="4" placeholder="ICAO" autofocus
+                     @input="addCode = addCode.toUpperCase().replace(/[^A-Z]/g, '')" @keyup.enter="confirmAdd">
+              <button class="atis-nav-chip add" @click="confirmAdd" :disabled="adding">{{ adding ? '添加中…' : '添加' }}</button>
+              <button class="atis-nav-chip add" @click="addOpen = false; addCode = ''">取消</button>
+            </span>
           </div>
           <div class="atis-groups">
             <section class="atis-group" v-for="g in atisGroups" :key="g.key">
@@ -1055,13 +1076,17 @@ const app = Vue.createApp({
       return (combined && combined.text) || '';
     });
 
-    const REGION_LABELS = { cn: '国内机场', us: '美国机场', eu: '欧洲机场', other: '其他机场' };
+    const REGION_LABELS = { cn: '国内机场', us: '美国机场', eu: '欧洲机场', other: '其他机场', custom: '自定义机场' };
     const ATIS_REGION_ORDER = ['cn', 'us', 'eu', 'other'];
     const atisGroups = Vue.computed(() => {
       const list = (atisBatch.value && Array.isArray(atisBatch.value.airports)) ? atisBatch.value.airports : [];
-      return ATIS_REGION_ORDER
+      const groups = ATIS_REGION_ORDER
         .map(key => ({ key, label: REGION_LABELS[key], items: list.filter(x => (x.region || 'other') === key) }))
         .filter(g => g.items.length);
+      if (extrasData.value.length) {
+        groups.push({ key: 'custom', label: REGION_LABELS.custom, items: extrasData.value });
+      }
+      return groups;
     });
 
     const batchName = d => (d && (d.airport_name || d.airport_name_en || d.airport)) || '—';
@@ -1085,6 +1110,7 @@ const app = Vue.createApp({
             departureAge: ageClass(departureTime),
             landingTime: relativeTime(landingTime),
             departureTime: relativeTime(departureTime),
+            custom: !!d.custom,
           });
         }
       }
@@ -1277,20 +1303,88 @@ const app = Vue.createApp({
 
     const theme = Vue.ref(document.documentElement.classList.contains('light') ? 'light' : 'dark');
     let themeDirty = false;
+    const extraAirports = Vue.ref([]);
+    const extrasData = Vue.ref([]);
+    const addOpen = Vue.ref(false);
+    const addCode = Vue.ref('');
+    const adding = Vue.ref(false);
     const applyTheme = value => {
       theme.value = value === 'light' ? 'light' : 'dark';
       document.documentElement.classList.toggle('light', theme.value === 'light');
       try { localStorage.setItem('app-theme', theme.value); } catch (e) { /* ignore */ }
     };
-    async function loadThemeConfig(attempt = 0) {
+    async function loadAppConfig(attempt = 0) {
       try {
         const resp = await fetch('http://ancapi.localhost/config', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
         const result = await resp.json();
-        if (themeDirty) return; // 用户已手动切换，忽略迟到的启动读取
-        if (result.ok && result.data && result.data.theme) applyTheme(result.data.theme);
+        if (result.ok && result.data) {
+          if (!themeDirty && result.data.theme) applyTheme(result.data.theme);
+          const codes = Array.isArray(result.data.extra_airports) ? result.data.extra_airports : [];
+          const changed = codes.join(',') !== extraAirports.value.join(',');
+          extraAirports.value = codes;
+          if (changed || !extrasData.value.length) loadExtras();
+        }
       } catch (e) {
         // 启动瞬间后端可能还没就绪，稍后重试，避免沿用 localStorage 的旧主题
-        if (attempt < 2 && !themeDirty) setTimeout(() => loadThemeConfig(attempt + 1), 1200);
+        if (attempt < 2 && !themeDirty) setTimeout(() => loadAppConfig(attempt + 1), 1200);
+      }
+    }
+    async function loadExtras() {
+      const codes = extraAirports.value.slice();
+      if (!codes.length) { extrasData.value = []; return; }
+      const prevByCode = {};
+      for (const d of extrasData.value) prevByCode[d.airport] = d;
+      const results = await Promise.all(codes.map(code =>
+        fetch(`http://ancapi.localhost/atis?code=${code}&t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(60000) })
+          .then(r => r.json()).then(j => ({ code, ...j }))
+          .catch(e => ({ code, ok: false, error: (e && e.message) || String(e) }))
+      ));
+      extrasData.value = results.map(res => {
+        const code = res.code;
+        if (res.ok && res.data) {
+          return { ...res.data, airport: code, region: 'custom', custom: true, ok: true };
+        }
+        const prev = prevByCode[code];
+        if (prev && prev.ok) return { ...prev, error: res.error || '刷新失败', custom: true };
+        return { airport: code, region: 'custom', custom: true, ok: false, error: res.error || '暂无数据' };
+      });
+    }
+    async function saveExtras(codes) {
+      const resp = await fetch('http://ancapi.localhost/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ extra_airports: codes }),
+        signal: AbortSignal.timeout(8000),
+      });
+      const result = await resp.json();
+      if (!result.ok) throw new Error(result.error || '保存失败');
+      if (result.data && Array.isArray(result.data.extra_airports)) extraAirports.value = result.data.extra_airports;
+    }
+    async function confirmAdd() {
+      const code = addCode.value.trim().toUpperCase();
+      if (!/^[A-Z]{4}$/.test(code)) { showToast('请输入 4 位 ICAO 代码（如 KSFO）', 'error', 3000); return; }
+      if (extraAirports.value.includes(code)) { showToast(`${code} 已在自定义机场中`, 'error', 3000); return; }
+      if (extraAirports.value.length >= 15) { showToast('自定义机场最多 15 个', 'error', 3000); return; }
+      adding.value = true;
+      try {
+        await saveExtras([...extraAirports.value, code]);
+        addOpen.value = false;
+        addCode.value = '';
+        showToast(`已添加 ${code}，正在抓取 ATIS…`);
+        await loadExtras();
+      } catch (e) {
+        showToast(`添加失败：${(e && e.message) || e}`, 'error', 3000);
+      } finally {
+        adding.value = false;
+      }
+    }
+    async function removeAirport(code) {
+      try {
+        await saveExtras(extraAirports.value.filter(c => c !== code));
+        extrasData.value = extrasData.value.filter(d => d.airport !== code);
+        showToast(`已移除 ${code}`);
+      } catch (e) {
+        showToast(`移除失败：${(e && e.message) || e}`, 'error', 3000);
       }
     }
     async function toggleTheme() {
@@ -1634,13 +1728,16 @@ const app = Vue.createApp({
       window.addEventListener('keydown', onKey);
       load();
       loadATISBatch();
-      loadThemeConfig();
+      loadAppConfig();
       Vue.watch(page, v => { if (v === 'atis' && atisView.value === 'batch') loadATISBatch(); });
       if (params.get('auto') === '1' && page.value === 'atis') queryAtis();
       refreshTimer = setInterval(load, REFRESH_MS);
-      // 后台常驻刷新：不论当前停留在哪个页面，每 2 分钟静默拉取一次 Gist 缓存
+      // 后台常驻刷新：不论当前停留在哪个页面，每 2 分钟静默拉取一次 Gist 缓存与自定义机场
       batchTimer = setInterval(() => {
-        if (Date.now() >= atisBatchNextAt) loadATISBatch(true);
+        if (Date.now() >= atisBatchNextAt) {
+          loadATISBatch(true);
+          loadExtras();
+        }
         batchCountdown.value = Math.max(0, Math.ceil((atisBatchNextAt - Date.now()) / 1000));
       }, 1000);
       gatePollTimer = setInterval(pollGateHistoryPending, 3000);
@@ -1662,7 +1759,7 @@ const app = Vue.createApp({
              theme, toggleTheme,
              atisView, atisBatch, atisBatchLoading, atisBatchError, atisGroups, loadATISBatch, backToBatch,
              batchName, batchEnglish, batchInfoCode, batchLatestTime, batchRunways, batchAgeText, batchAgeClass, batchCountdownText,
-             batchNav, scrollToAirport,
+             batchNav, scrollToAirport, extraAirports, extrasData, addOpen, addCode, adding, confirmAdd, removeAirport,
              highlightRunwaysFor, historyAirport, historyMonths, historyData, historyLoading, historyError,
              historyAirports, historyTime, loadHistory, openHistory, exportATISHistory,
              gateHistOpen, gateHistMonths, gateHistFlight, gateHistData, gateHistLoading, gateHistError,
